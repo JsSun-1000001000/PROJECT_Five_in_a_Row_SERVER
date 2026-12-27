@@ -5,7 +5,7 @@
 STRU_POOL_T::STRU_POOL_T(int max, int min, int que_max)
 {
     //初始化标志
-	this->thread_max = max;  		// 最大线程数
+    this->thread_max = max;  		// 最大线程数
 	this->thread_min = min;  		// 最小线程数
 	this->thread_alive = 0;  		// 存活的线程数(初始为 0)
 	this->thread_busy = 0;   		// 忙碌的线程数(初始为 0)

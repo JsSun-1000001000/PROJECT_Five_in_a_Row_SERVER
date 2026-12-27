@@ -50,8 +50,15 @@ bool Block_Epoll_Net::InitNet(int port, void (*recv_callback)(int, char *, int))
     }
 
     //create epoll
+    /**
+     * @note 创建一个epoll句柄，MAX_EVENTS是告诉内核监听的文件描述符个数。
+     * epoll使用红黑树来存储注册的文件描述符，返回的是红黑树的根节点。
+     */
     m_epoll_fd = epoll_create( MAX_EVENTS );
 
+    /**
+     * @brief 将文件描述符 和 epollcreate出来的句柄相关联
+     */
     m_listenEv->eventset(m_listenfd ,m_epoll_fd );
     //将监听套接字 添加到epoll中 , 模式LT 非阻塞
     m_listenEv->eventadd( EPOLLIN);

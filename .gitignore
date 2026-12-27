@@ -1,0 +1,13 @@
+# Qt Creator 本地配置和编译产物
+*.pro.user
+*.pro.user.*
+*.qbs.user*
+*.autosave
+build-*/
+build/
+Makefile*
+*.o
+*.moc
+moc_*.cpp
+qrc_*.cpp
+ui_*.h

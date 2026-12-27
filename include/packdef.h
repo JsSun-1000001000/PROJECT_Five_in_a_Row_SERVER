@@ -21,62 +21,68 @@
 
 
 //边界值
-#define _DEF_SIZE           45
-#define _DEF_BUFFERSIZE     1000
-#define _DEF_PORT           8000
-#define _DEF_SERVERIP       "0.0.0.0"
-#define _DEF_LISTEN         128
-#define _DEF_EPOLLSIZE      4096
-#define _DEF_IPSIZE         16
-#define _DEF_COUNT          10
-#define _DEF_TIMEOUT        10
-#define _DEF_SQLIEN         400
-#define TRUE                true
-#define FALSE               false
+#define _DEF_SIZE           45                  ///< 默认大小
+#define _DEF_BUFFERSIZE     1000                ///< 默认缓冲区大小
+#define _DEF_PORT           8000                ///< 默认端口号
+#define _DEF_SERVERIP       "0.0.0.0"           ///< 默认服务器IP
+#define _DEF_LISTEN         128                 ///< 监听队列大小
+#define _DEF_EPOLLSIZE      4096                ///< epoll默认大小
+#define _DEF_IPSIZE         16                  ///< IP地址字符串长度
+#define _DEF_COUNT          10                  ///< 默认计数
+#define _DEF_TIMEOUT        10                  ///< 默认超时时间（秒）
+#define _DEF_SQLIEN         400                 ///< SQL语句缓冲区长度
+#define TRUE                true                ///< 布尔真
+#define FALSE               false               ///< 布尔假
 
 
 
 /*-------------数据库信息-----------------*/
-#define _DEF_DB_NAME    "PlayHall"
-#define _DEF_DB_IP      "localhost"
-#define _DEF_DB_USER    "root"
-#define _DEF_DB_PWD     "12345"
+#define _DEF_DB_NAME    "PlayHall"              ///< 数据库名称
+#define _DEF_DB_IP      "localhost"             ///< 数据库IP
+#define _DEF_DB_USER    "root"                  ///< 数据库用户名
+#define _DEF_DB_PWD     "12345"                 ///< 数据库密码
 /*--------------------------------------*/
-#define _MAX_PATH           (260)
-#define _DEF_BUFFER         (4096)
-#define _DEF_CONTENT_SIZE	(1024)
-#define _MAX_SIZE           (40)
+#define _MAX_PATH           (260)               ///< 最大路径长度
+#define _DEF_BUFFER         (4096)              ///< 默认缓冲区大小
+#define _DEF_CONTENT_SIZE	(1024)              ///< 内容缓冲区大小
+#define _MAX_SIZE           (40)                ///< 字符串最大长度
 
 //自定义协议   先写协议头 再写协议结构
 //登录 注册 获取好友信息 添加好友 聊天 发文件 下线请求
-#define _DEF_PACK_BASE	(10000)
-#define _DEF_PACK_COUNT (100)
+#define _DEF_PACK_BASE	(10000)                           ///< 协议基础编号
+#define _DEF_PACK_COUNT (100)                             ///< 协议数量上限
 
 //注册
-#define _DEF_PACK_REGISTER_RQ	(_DEF_PACK_BASE + 0 )
-#define _DEF_PACK_REGISTER_RS	(_DEF_PACK_BASE + 1 )
+#define _DEF_PACK_REGISTER_RQ	(_DEF_PACK_BASE + 0 )     ///< 注册请求协议
+#define _DEF_PACK_REGISTER_RS	(_DEF_PACK_BASE + 1 )     ///< 注册响应协议
 //登录
-#define _DEF_PACK_LOGIN_RQ	(_DEF_PACK_BASE + 2 )
-#define _DEF_PACK_LOGIN_RS	(_DEF_PACK_BASE + 3 )
+#define _DEF_PACK_LOGIN_RQ	(_DEF_PACK_BASE + 2 )         ///< 登录请求协议
+#define _DEF_PACK_LOGIN_RS	(_DEF_PACK_BASE + 3 )         ///< 登录响应协议
 
 
 //返回的结果
 //注册请求的结果
-#define tel_is_exist		(0)
-#define register_success	(1)
-#define name_is_exist       (2)
+#define tel_is_exist		(0)                           ///< 手机号已存在
+#define register_success	(1)                           ///< 注册成功
+#define name_is_exist       (2)                           ///< 昵称已存在
 //登录请求的结果
-#define user_not_exist		(0)
-#define password_error		(1)
-#define login_success		(2)
+#define user_not_exist		(0)                           ///< 用户不存在
+#define password_error		(1)                           ///< 密码错误
+#define login_success		(2)                           ///< 登录成功
 
 
-typedef int PackType;
+typedef int PackType;                                     ///< 协议类型定义
 
 //协议结构
 //注册
+/**
+ * @brief 注册请求协议结构
+ */
 typedef struct STRU_REGISTER_RQ
 {
+    /**
+     * @brief 需要手机号码 , 密码, 昵称
+     */
     STRU_REGISTER_RQ():type(_DEF_PACK_REGISTER_RQ)
     {
         memset( tel  , 0, sizeof(tel));
@@ -84,25 +90,31 @@ typedef struct STRU_REGISTER_RQ
         memset( password , 0, sizeof(password) );
     }
     //需要手机号码 , 密码, 昵称
-    PackType type;
-    char tel[_MAX_SIZE];
-    char name[_MAX_SIZE];
-    char password[_MAX_SIZE];
+    PackType type;              ///< 协议类型（_DEF_PACK_REGISTER_RQ）
+    char tel[_MAX_SIZE];        ///< 手机号
+    char name[_MAX_SIZE];       ///< 昵称
+    char password[_MAX_SIZE];   ///< 密码
 
 }STRU_REGISTER_RQ;
 
+/**
+ * @brief 注册响应协议结构
+ */
 typedef struct STRU_REGISTER_RS
 {
     //回复结果
     STRU_REGISTER_RS(): type(_DEF_PACK_REGISTER_RS) , result(register_success)
     {
     }
-    PackType type;
-    int result;
+    PackType type;  ///< 协议类型（_DEF_PACK_REGISTER_RS）
+    int result;     ///< 注册结果（tel_is_exist/register_success/name_is_exist）
 
 }STRU_REGISTER_RS;
 
 //登录
+/**
+ * @brief 登录请求协议结构
+ */
 typedef struct STRU_LOGIN_RQ
 {
     //登录需要: 手机号 密码
@@ -111,12 +123,15 @@ typedef struct STRU_LOGIN_RQ
         memset( tel , 0, sizeof(tel) );
         memset( password , 0, sizeof(password) );
     }
-    PackType type;
-    char tel[_MAX_SIZE];
-    char password[_MAX_SIZE];
+    PackType type;              ///< 协议类型（_DEF_PACK_LOGIN_RQ）
+    char tel[_MAX_SIZE];        ///< 手机号
+    char password[_MAX_SIZE];   ///< 密码
 
 }STRU_LOGIN_RQ;
 
+/**
+ * @brief 登录响应协议结构
+ */
 typedef struct STRU_LOGIN_RS
 {
     // 需要 结果 , 用户的id
@@ -124,13 +139,17 @@ typedef struct STRU_LOGIN_RS
     {
         memset( name , 0, sizeof(name) );
     }
-    PackType type;
-    int result;
-    int userid;
-    char name[_MAX_SIZE];
+    PackType type;           ///< 协议类型（_DEF_PACK_LOGIN_RS）
+    int result;              ///< 登录结果（user_not_exist/password_error/login_success）
+    int userid;              ///< 用户ID（登录成功时有效）
+    char name[_MAX_SIZE];    ///< 用户名（登录成功时有效）
 
 }STRU_LOGIN_RS;
 
+/**
+ * @brief 用户信息结构体
+ * @details 存储用户的基本信息，包括套接字、ID、房间号等
+ */
 typedef struct UserInfo
 {
     UserInfo()
@@ -143,11 +162,11 @@ typedef struct UserInfo
         //m_videofd = 0;
         //m_audiofd = 0;
     }
-    int m_sockfd;
-    int m_id;
-    int m_roomid;
-    int m_zoneid;//area id
-    char m_userName[_MAX_SIZE];
+    int m_sockfd;                   ///< 客户端套接字描述符
+    int m_id;                       ///< 用户ID
+    int m_roomid;                   ///< 所在房间ID
+    int m_zoneid;                   ///< 所在分区ID
+    char m_userName[_MAX_SIZE];     ///< 用户名
 
     //int m_videofd;
     //int m_audiofd;
@@ -326,3 +345,5 @@ struct STRU_FIL_PIECEDOWN{//什么专区的什么房间 谁在xy位置放了一�
     int x;
     int y;
 };
+
+
