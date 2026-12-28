@@ -24,6 +24,10 @@ public:
         //initial mutex
         pthread_mutex_init( &m_roomListMutex, NULL );   ///< 初始化房间列表互斥锁
     }
+    ~CLogic()
+    {
+        pthread_mutex_destroy( &m_roomListMutex );
+    }
 public:
     //设置协议映射
     /**
@@ -140,16 +144,29 @@ public:
      * @param[in] nlen 数据长度
      */
     void FIL_PieceDownRq( sock_fd clientfd, char*szbuf, int nlen );
+    /**
+     * @brief 处理客户端异常断开连接，清理在线状态与房间占位
+     * @param[in] clientfd 断开的客户端套接字描述符
+     */
+    void OnClientDisconnect( sock_fd clientfd );
     /*******************************************/
+
+private:
+    bool IsValidRoomId(int roomid) const
+    {
+        return roomid >= 1 && roomid < (int)m_roomUserList.size();
+    }
+    void RemoveUserFromRoom(int userid, int roomid, bool notifyOthers);
 
 private:
     TcpKernel* m_pKernel;       ///< tcp内核指针
     CMysql * m_sql;             ///< 数据库操作指针
     Block_Epoll_Net * m_tcp;    ///< 网络层指针
 
-    MyMap<int, UserInfo *> m_mapIdToUserInfo;   ///< 用户id到用户信息的映射表
-    vector<list<int> >m_roomUserList;           ///< 房间用户列表
-    pthread_mutex_t m_roomListMutex;            ///< 房间列表互斥锁
+    MyMap<int, std::shared_ptr<UserInfo>> m_mapIdToUserInfo;  ///< 用户id到用户信息的映射表（智能指针避免悬垂指针）
+    MyMap<int, int> m_mapSockfdToId;                          ///< 套接字到用户id的映射表（用于断线清理）
+    vector<list<int> >m_roomUserList;                         ///< 房间用户列表
+    pthread_mutex_t m_roomListMutex;                          ///< 房间列表互斥锁
 };
 
 #endif // CLOGIC_H

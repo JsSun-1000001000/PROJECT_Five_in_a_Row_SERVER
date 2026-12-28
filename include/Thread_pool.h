@@ -11,7 +11,8 @@ typedef struct
 
 typedef struct STRU_POOL_T
 {
-    STRU_POOL_T( int max,int min,int que_max );
+    STRU_POOL_T(int max, int min, int que_max);
+    ~STRU_POOL_T();
     int thread_max;
     int thread_min;
     int thread_alive;
@@ -33,21 +34,18 @@ typedef struct STRU_POOL_T
 class thread_pool
 {
 public:
-    bool Pool_create(int,int,int);
-    void pool_destroy();
-    int Producer_add( void *(*)(void*),void*);
-    static void * Custom(void*);
-    static void * Manager(void*);
+    thread_pool() : m_pool(NULL) {}
+    ~thread_pool() { pool_destroy(); }
 
-    static int if_thread_alive(pthread_t);
+    bool Pool_create(int max, int min, int que_max);
+    void pool_destroy();
+    int Producer_add(void *(*task)(void*), void *arg);
+    static void * Custom(void *arg);
+    static void * Manager(void *arg);
+
+    static int if_thread_alive(pthread_t tid);
 private:
     pool_t * m_pool;
 };
 
-
-
 #endif
-
-
-
-

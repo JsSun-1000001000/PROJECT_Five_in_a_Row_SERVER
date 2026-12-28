@@ -1,82 +1,119 @@
 #include "block_epoll_net.h"
+#include <netinet/tcp.h>
+#include <new>
 
 
-bool Block_Epoll_Net::InitNet(int port, void (*recv_callback)(int, char *, int))
+Block_Epoll_Net::~Block_Epoll_Net()
+{
+    if (m_listenEv)
+    {
+        m_listenEv->eventdel();
+        delete m_listenEv;
+        m_listenEv = NULL;
+    }
+    if (m_listenfd >= 0)
+    {
+        close(m_listenfd);
+        m_listenfd = -1;
+    }
+    if (m_epoll_fd >= 0)
+    {
+        close(m_epoll_fd);
+        m_epoll_fd = -1;
+    }
+    if (m_threadpool)
+    {
+        delete m_threadpool;
+        m_threadpool = NULL;
+    }
+}
+
+bool Block_Epoll_Net::InitNet(int port, void (*recv_callback)(int, char *, int), void (*close_callback)(int))
 {
     m_recv_callback = recv_callback;
-    InitThreadPool();
+    m_close_callback = close_callback;
+    if (!InitThreadPool())
+    {
+        return false;
+    }
 
     int flags = 1;
     int ret = 0;
-    m_listenEv = new myevent_s(this);
 
-    //creat a tcp socket
+    // create a tcp socket
     m_listenfd = socket(AF_INET, SOCK_STREAM, 0);
-    if ( m_listenfd  == -1 ){
+    if (m_listenfd == -1)
+    {
         perror("create socket error");
         return false;
     }
 
-    //set REUSERADDR
+    // set REUSEADDR
     ret = setsockopt(m_listenfd, SOL_SOCKET, SO_REUSEADDR, (char *)&flags, sizeof(flags));
-    if ( ret == -1 ){
+    if (ret == -1)
+    {
         perror("setsockopt error");
+        close(m_listenfd);
+        m_listenfd = -1;
         return false;
     }
 
-    //监听套接字m_listenfd 采用 LT 非阻塞模式
-    //set NONBLOCK
-    setNonBlockFd( m_listenfd );
+    // 监听套接字 m_listenfd 采用 LT 非阻塞模式
+    setNonBlockFd(m_listenfd);
 
     struct sockaddr_in local_addr;
-    bzero( &local_addr , sizeof(sockaddr_in) );
-    //set address
+    bzero(&local_addr, sizeof(sockaddr_in));
     local_addr.sin_family = AF_INET;
     local_addr.sin_port = htons(port);
     local_addr.sin_addr.s_addr = INADDR_ANY;
 
-    //bind addr
+    // bind addr
     ret = bind(m_listenfd, (struct sockaddr *)&local_addr, sizeof(struct sockaddr_in));
-    if( ret == -1 ) {
+    if (ret == -1)
+    {
         perror("bind error");
         close(m_listenfd);
+        m_listenfd = -1;
         return false;
     }
 
-    if (listen(m_listenfd, 128) == -1 ){
+    if (listen(m_listenfd, _DEF_LISTEN) == -1)
+    {
         perror("listen error");
         close(m_listenfd);
+        m_listenfd = -1;
         return false;
     }
 
-    //create epoll
-    /**
-     * @note 创建一个epoll句柄，MAX_EVENTS是告诉内核监听的文件描述符个数。
-     * epoll使用红黑树来存储注册的文件描述符，返回的是红黑树的根节点。
-     */
-    m_epoll_fd = epoll_create( MAX_EVENTS );
+    // create epoll
+    m_epoll_fd = epoll_create(MAX_EVENTS);
+    if (m_epoll_fd == -1)
+    {
+        perror("epoll_create error");
+        close(m_listenfd);
+        m_listenfd = -1;
+        return false;
+    }
 
-    /**
-     * @brief 将文件描述符 和 epollcreate出来的句柄相关联
-     */
-    m_listenEv->eventset(m_listenfd ,m_epoll_fd );
-    //将监听套接字 添加到epoll中 , 模式LT 非阻塞
-    m_listenEv->eventadd( EPOLLIN);
-
+    m_listenEv = new myevent_s(this);
+    m_listenEv->eventset(m_listenfd, m_epoll_fd);
+    // 将监听套接字添加到 epoll 中，模式 LT 非阻塞
+    m_listenEv->eventadd(EPOLLIN);
 
     return true;
 }
 
 bool Block_Epoll_Net::InitThreadPool()
 {
-
     m_threadpool = new thread_pool;
 
-    //创建拥有10个线程的线程池 最大线程数200 环形队列最大值50000
-    if( (m_threadpool->Pool_create(200,10,50000)) == false )
+    // 创建拥有 10 个线程的线程池，最大线程数 200，环形队列最大值 50000
+    if ((m_threadpool->Pool_create(200, 10, 50000)) == false)
     {
         perror("Create Thread_Pool Failed:");
-        exit(-1);
+        delete m_threadpool;
+        m_threadpool = NULL;
+        return false;
     }
 
     return true;
@@ -85,27 +122,38 @@ bool Block_Epoll_Net::InitThreadPool()
 void Block_Epoll_Net::EventLoop()
 {
     printf("EventLoop:server running\n");
-    int  i = 0;
-    while (1) {
-
+    int i = 0;
+    while (1)
+    {
         /* 等待事件发生 */
-        int nfd = epoll_wait( m_epoll_fd, events, MAX_EVENTS+1, 1000);
-        if (nfd < 0) {
-            printf("epoll_wait error, exit\n");
-//            break;
+        int nfd = epoll_wait(m_epoll_fd, events, MAX_EVENTS + 1, 1000);
+        if (nfd < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+            perror("epoll_wait error");
             continue;
         }
-        for (i = 0; i < nfd; i++) {
+        for (i = 0; i < nfd; i++)
+        {
             struct myevent_s *ev = (struct myevent_s *)events[i].data.ptr;
+            if (!ev)
+            {
+                continue;
+            }
             int fd = ev->fd;
-            if ( (events[i].events & EPOLLIN) ) {
-                if( fd == m_listenfd )
+            if (events[i].events & (EPOLLIN | EPOLLERR | EPOLLHUP))
+            {
+                if (fd == m_listenfd)
                     accept_event();
                 else
-                    recv_event( ev );
+                    recv_event(ev);
             }
-            if ((events[i].events & EPOLLOUT) ) {
-                epollout_event( ev );
+            if (events[i].events & EPOLLOUT)
+            {
+                epollout_event(ev);
             }
         }
     }
@@ -115,176 +163,225 @@ void Block_Epoll_Net::accept_event()
 {
     struct sockaddr_in caddr;
     socklen_t len = sizeof(caddr);
-    int clientfd ;
-    if ((clientfd = accept(m_listenfd, (struct sockaddr *)&caddr, &len)) == -1) {
-        if (errno != EAGAIN && errno != EINTR) {
-            /* 暂时不做出错处理 */
+    int clientfd;
+    if ((clientfd = accept(m_listenfd, (struct sockaddr *)&caddr, &len)) == -1)
+    {
+        if (errno != EAGAIN && errno != EINTR)
+        {
+            printf("%s: accept, %s\n", __func__, strerror(errno));
         }
-        printf("%s: accept, %s\n", __func__, strerror(errno));
         return;
     }
-//    //客户端接收使用阻塞模式 更简单 适合入门
-//    //设置非阻塞
-//    setNonBlockFd( clientfd );
 
-    //设置接收缓冲区大小
-    setRecvBufSize( clientfd );
-    //设置发送缓冲区大小
-    setRecvBufSize( clientfd );
-    //设置 无延迟
-    setNoDelay( clientfd );
+    // 设置接收缓冲区大小
+    setRecvBufSize(clientfd);
+    // 设置发送缓冲区大小
+    setSendBufSize(clientfd);
+    // 设置无延迟
+    setNoDelay(clientfd);
 
-    myevent_s * clientEv = new myevent_s(this);
-    clientEv->eventset( clientfd , m_epoll_fd );
-    // 使用EPOLLONESHOT epoll监听不会重复检测 避免多线程并发 使得同一个套接字接收是排队的
-    clientEv->eventadd(  EPOLLIN/*|EPOLLET*/|EPOLLONESHOT );
+    myevent_s *clientEv = new myevent_s(this);
+    clientEv->eventset(clientfd, m_epoll_fd);
+    // 使用 EPOLLONESHOT 避免同一套接字在多线程下并发读取
+    clientEv->eventadd(EPOLLIN | EPOLLONESHOT);
 
-    //m_mapSockfdToEvent[clientfd] = clientEv;
-    m_mapSockfdToEvent.insert(clientfd , clientEv);
+    m_mapSockfdToEvent.insert(clientfd, clientEv);
 
-    printf("new connect [%s:%d][time:%ld] \n",
-           inet_ntoa(caddr.sin_addr), ntohs(caddr.sin_port), time(NULL) );
+    printf("new connect [%s:%d][fd:%d][time:%ld]\n",
+           inet_ntoa(caddr.sin_addr), ntohs(caddr.sin_port), clientfd, time(NULL));
     return;
 }
 
-
-
-
-void Block_Epoll_Net::recv_event( myevent_s *ev)
+void Block_Epoll_Net::recv_event(myevent_s *ev)
 {
-    //接收事件采用线程池 多线程处理, 由于使用EPOLLONESHOT , 避免同一套机字的线程并发问题
-     m_threadpool->Producer_add(  recv_task , (void*) ev );
+    m_threadpool->Producer_add(recv_task, (void*)ev);
+}
+
+bool Block_Epoll_Net::recvAll(int fd, char *buf, int totalLen)
+{
+    int offset = 0;
+    while (offset < totalLen)
+    {
+        ssize_t n = recv(fd, buf + offset, totalLen - offset, 0);
+        if (n > 0)
+        {
+            offset += (int)n;
+        }
+        else if (n < 0 && errno == EINTR)
+        {
+            continue;
+        }
+        else
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 void* Block_Epoll_Net::recv_task(void* arg)
 {
-    myevent_s * ev = (myevent_s*)arg;
-    //利用全局指针 方便操作
-    Block_Epoll_Net * pthis = ev->pNet;
+    myevent_s *ev = (myevent_s*)arg;
+    Block_Epoll_Net *pthis = ev->pNet;
 
-    //接收和处理分离
-    int nRelReadNum = 0;
     int nPackSize = 0;
     char *pSzBuf = NULL;
     do
     {
-        nRelReadNum = read(ev->fd,&nPackSize,sizeof(nPackSize) );
-        if(nRelReadNum <= 0)
-            break;
-
-        pSzBuf = new char[nPackSize];
-        int nOffSet = 0;
-        nRelReadNum = 0;
-        //接收包的数据
-        while(nPackSize)
+        // 循环读满 4 字节包头，避免包头拆包
+        if (!recvAll(ev->fd, (char*)&nPackSize, (int)sizeof(nPackSize)))
         {
-            nRelReadNum = recv(ev->fd,pSzBuf+nOffSet,nPackSize,0);
-            if(nRelReadNum <= 0)
-                break;
-
-            nOffSet += nRelReadNum;
-            nPackSize -= nRelReadNum;
+            break;
         }
-        //接收和处理分离 跑线程池里其他线程处理 , 避免处理影响接收
-        DataBuffer * buffer = new DataBuffer(ev->pNet , ev->fd , pSzBuf , nOffSet );
-        pthis->m_threadpool->Producer_add(  Buffer_Deal , (void*) buffer );
 
-        // 这次接收完 要重新注册事件  此时 EPOLL MODE -> EPOLLIN|EPOLLONESHOT 没有修改, 使用重复值
-        ev->eventadd(  ev->events );
+        // 校验包长合法性，防止扫描器或异常数据包导致超大分配/OOM 崩溃
+        if (nPackSize < (int)sizeof(PackType) || nPackSize > _DEF_MAX_PACK_SIZE)
+        {
+            printf("invalid pack size [%d] from fd=%d, closing connection\n", nPackSize, ev->fd);
+            break;
+        }
 
-        return 0;
+        pSzBuf = new (std::nothrow) char[nPackSize];
+        if (!pSzBuf)
+        {
+            printf("alloc buffer failed [%d] from fd=%d\n", nPackSize, ev->fd);
+            break;
+        }
 
-    }while(0);
+        // 循环读满整个包体；中途断连时释放内存并直接断开，不再投递残缺数据
+        if (!recvAll(ev->fd, pSzBuf, nPackSize))
+        {
+            delete[] pSzBuf;
+            pSzBuf = NULL;
+            break;
+        }
 
-// 借助 do..while 在最后统一处理错误  避免使用goto语句
+        // 接收和处理分离，投递到线程池其他线程处理
+        DataBuffer *buffer = new DataBuffer(ev->pNet, ev->fd, pSzBuf, nPackSize);
+        if (pthis->m_threadpool->Producer_add(Buffer_Deal, (void*)buffer) != 0)
+        {
+            delete[] pSzBuf;
+            delete buffer;
+            break;
+        }
+
+        // 这次接收完要重新注册 EPOLLONESHOT 事件
+        ev->eventadd(ev->events);
+        return NULL;
+
+    } while (0);
+
+    // 统一处理断开连接与资源回收
+    int closedFd = ev->fd;
     ev->eventdel();
-    close(ev->fd);
-    //回收event结构
-    //pthis->m_mapSockfdToEvent.erase( ev->fd );
-    pthis->m_mapSockfdToEvent.erase( ev->fd );
+    close(closedFd);
+    pthis->m_mapSockfdToEvent.erase(closedFd);
     delete ev;
-    return NULL;
 
+    printf("client disconnect [fd:%d]\n", closedFd);
+
+    // 通知上层业务清理在线用户和房间占位
+    if (pthis->m_close_callback)
+    {
+        pthis->m_close_callback(closedFd);
+    }
+    return NULL;
 }
 
-void * Block_Epoll_Net::Buffer_Deal( void * arg )
+void * Block_Epoll_Net::Buffer_Deal(void * arg)
 {
-    DataBuffer * buffer = (DataBuffer *)arg;
-    if( !buffer ) return NULL;
-
-    buffer->pNet->m_recv_callback(buffer->sockfd,buffer->buf,buffer->nlen);
-
- //   printf("pszbuf = %p \n",buffer->buf);
-    if(buffer->buf != NULL)
+    DataBuffer *buffer = (DataBuffer *)arg;
+    if (!buffer)
     {
-        delete [] buffer->buf;
+        return NULL;
+    }
+
+    if (buffer->pNet && buffer->pNet->m_recv_callback)
+    {
+        buffer->pNet->m_recv_callback(buffer->sockfd, buffer->buf, buffer->nlen);
+    }
+
+    if (buffer->buf != NULL)
+    {
+        delete[] buffer->buf;
         buffer->buf = NULL;
     }
     delete buffer;
-    return 0;
+    return NULL;
 }
 
-void Block_Epoll_Net::epollout_event( myevent_s *ev )
+void Block_Epoll_Net::epollout_event(myevent_s *ev)
 {
-    // epoll LT模式 阻塞模式 发送阻塞 , 不用监听EPOLLOUT事件
+    (void)ev;
+    // epoll LT 阻塞发送模式，不监听 EPOLLOUT 事件
 }
-
-
 
 int Block_Epoll_Net::SendData(int fd, char *szbuf, int nlen)
 {
-    // 发送不可分割 避免多线程并发
-    // 先包大小, 再数据包 , 一次放入缓冲区
+    if (fd <= 0 || szbuf == NULL || nlen <= 0)
+    {
+        return -1;
+    }
 
-    /*
-     +--------------+------------------+---------------------+
-     |<-- 4bytes -->|<-- 4bytes协议头 ->|<--  协议其他内容    ->|
-     +--------------+------------------+---------------------+
-     |<- packsize ->|<------------ 数据包 struct ------------>|
-     * */
+    // 发送不可分割，避免多线程并发写穿插：先 4 字节包长，再数据包体
+    int nPackSize = nlen + (int)sizeof(int);
+    vector<char> vecbuf(nPackSize, 0);
 
-    int nPackSize = nlen + 4;
-    vector<char> vecbuf( nPackSize , 0);
-    //vecbuf.resize( nPackSize );
+    char *buf = vecbuf.data();
+    *(int*)buf = nlen;
+    memcpy(buf + sizeof(int), szbuf, nlen);
 
-    char* buf = &* vecbuf.begin();
-    char* tmp = buf;
-    *(int*)tmp = nlen;//按四个字节int写入
-    tmp += sizeof(int );
-    memcpy( tmp , szbuf , nlen );
+    int totalSent = 0;
+    while (totalSent < nPackSize)
+    {
+        // 使用 MSG_NOSIGNAL 避免对端断开时触发 SIGPIPE
+        ssize_t res = send(fd, buf + totalSent, nPackSize - totalSent, MSG_NOSIGNAL);
+        if (res > 0)
+        {
+            totalSent += (int)res;
+        }
+        else if (res < 0 && errno == EINTR)
+        {
+            continue;
+        }
+        else
+        {
+            return -1;
+        }
+    }
 
-    int res = send( fd,(const char *)buf, nPackSize ,0);
-
-    return res;
+    return totalSent;
 }
 
 void Block_Epoll_Net::setNonBlockFd(int fd)
 {
-    int flags = 0;
-    flags = fcntl(fd, F_GETFL, 0);
-    int ret = fcntl(fd, F_SETFL, flags|O_NONBLOCK);
-    if( ret == -1)
+    int flags = fcntl(fd, F_GETFL, 0);
+    if (flags == -1)
+    {
+        perror("setNonBlockFd F_GETFL fail:");
+        return;
+    }
+    int ret = fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    if (ret == -1)
+    {
         perror("setNonBlockFd fail:");
+    }
 }
 
-void Block_Epoll_Net::setRecvBufSize( int fd)
+void Block_Epoll_Net::setRecvBufSize(int fd)
 {
-    //接收缓冲区
-    int nRecvBuf = 256*1024;//设置为 256 K
-    setsockopt(fd,SOL_SOCKET,SO_RCVBUF,(const char*)&nRecvBuf,sizeof(int));
+    int nRecvBuf = 256 * 1024; // 256 KB
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, (const char*)&nRecvBuf, sizeof(int));
 }
 
-void Block_Epoll_Net::setSendBufSize( int fd)
+void Block_Epoll_Net::setSendBufSize(int fd)
 {
-    //发送缓冲区
-    int nSendBuf=128*1024;//设置为 128 K
-    setsockopt(fd,SOL_SOCKET,SO_SNDBUF,(const char*)&nSendBuf,sizeof(int));
+    int nSendBuf = 128 * 1024; // 128 KB
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, (const char*)&nSendBuf, sizeof(int));
 }
 
-#include<netinet/tcp.h>
-void Block_Epoll_Net::setNoDelay( int fd)
+void Block_Epoll_Net::setNoDelay(int fd)
 {
-    //nodelay
     int value = 1;
-    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY ,(char *)&value, sizeof(int));
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (char *)&value, sizeof(int));
 }

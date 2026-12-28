@@ -15,9 +15,10 @@
 #include "err_str.h"
 #include <malloc.h>
 
-#include<iostream>
-#include<map>
-#include<list>
+#include <iostream>
+#include <map>
+#include <list>
+#include <memory>
 
 
 //边界值
@@ -36,7 +37,7 @@
 
 
 
-/*-------------数据库信息-----------------*/
+/*-------------数据库信息（默认回退值，优先使用环境变量 DB_HOST/DB_USER/DB_PWD/DB_NAME）-----------------*/
 #define _DEF_DB_NAME    "PlayHall"              ///< 数据库名称
 #define _DEF_DB_IP      "localhost"             ///< 数据库IP
 #define _DEF_DB_USER    "root"                  ///< 数据库用户名
@@ -46,6 +47,7 @@
 #define _DEF_BUFFER         (4096)              ///< 默认缓冲区大小
 #define _DEF_CONTENT_SIZE	(1024)              ///< 内容缓冲区大小
 #define _MAX_SIZE           (40)                ///< 字符串最大长度
+#define _DEF_MAX_PACK_SIZE  (65536)             ///< 单包最大允许字节数（防止异常包OOM）
 
 //自定义协议   先写协议头 再写协议结构
 //登录 注册 获取好友信息 添加好友 聊天 发文件 下线请求
@@ -65,6 +67,7 @@
 #define tel_is_exist		(0)                           ///< 手机号已存在
 #define register_success	(1)                           ///< 注册成功
 #define name_is_exist       (2)                           ///< 昵称已存在
+#define register_fail       (3)                           ///< 注册失败（数据库写入异常）
 //登录请求的结果
 #define user_not_exist		(0)                           ///< 用户不存在
 #define password_error		(1)                           ///< 密码错误

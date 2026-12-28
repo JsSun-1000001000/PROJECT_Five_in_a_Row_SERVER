@@ -65,6 +65,12 @@ public:
      */
     static void DealData(sock_fd clientfd, char*szbuf, int nlen);
 
+    /**
+     * @brief 处理客户端断开连接
+     * @param clientfd 断开的客户端套接字
+     */
+    static void DealClose(sock_fd clientfd);
+
     //事件循环
     /**
      * @brief 事件循环

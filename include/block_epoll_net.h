@@ -3,7 +3,6 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <stdio.h>
 #include <sys/socket.h>
 #include <sys/epoll.h>
 #include <arpa/inet.h>
@@ -70,6 +69,9 @@ public:
      */
     MyMap(){
         pthread_mutex_init(&m_lock , NULL);
+    }
+    ~MyMap(){
+        pthread_mutex_destroy(&m_lock);
     }
 
     //获取的结果 找不到 如果是对象 v  如果是指针 应该是NULL 规定该函数使用时, 调用是确保一定有
@@ -212,19 +214,25 @@ struct myevent_s {
 class Block_Epoll_Net
 {
 public:
-    Block_Epoll_Net(){}
-    ~Block_Epoll_Net(){}
-    //由于服务器 不会主动关闭, 没有写回收
+    Block_Epoll_Net()
+        : m_recv_callback(NULL),
+          m_close_callback(NULL),
+          m_listenEv(NULL),
+          m_listenfd(-1),
+          m_epoll_fd(-1),
+          m_threadpool(NULL) {}
+    ~Block_Epoll_Net();
 public:
 
-    //初始化 采用回调的方式, 解决数据接收处理
+    //初始化 采用回调的方式, 解决数据接收与断线清理
     /**
          * @brief 初始化网络服务
          * @param port 监听端口
          * @param recv_callback 数据接收后的处理回调函数
+         * @param close_callback 客户端断开连接后的清理回调函数（可选）
          * @return 初始化成功返回true，否则返回false
          */
-    bool InitNet(int port , void (*recv_callback)( int , char* , int ));
+    bool InitNet(int port, void (*recv_callback)(int, char*, int), void (*close_callback)(int) = NULL);
     //epoll事件循环
     /**
          * @brief epoll事件循环
@@ -277,6 +285,12 @@ private:
      * @brief 接收处理回调函数
      */
     void (*m_recv_callback)( int , char* , int );
+    /**
+     * @brief 客户端断开连接回调函数
+     */
+    void (*m_close_callback)( int );
+    //循环读取指定字节数
+    static bool recvAll(int fd, char* buf, int totalLen);
     //初始线程池
     /**
      * @brief 初始化线程池
