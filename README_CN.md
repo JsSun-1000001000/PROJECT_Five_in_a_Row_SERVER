@@ -1,13 +1,6 @@
 <div align="center">
 
-```text
-    ┌─────────────────────────────┐
-    │  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
-    │  ·  ·  ○  ●  ●  ●  ●  ●  ·  │
-    │  ·  ·  ·  ○  ○  ○  ●  ·  ·  │
-    │  ·  ·  ·  ·  ●  ○  ·  ·  ·  │
-    └─────────────────────────────┘
-```
+<img src="./assets/board.svg" alt="五子棋棋盘" width="360" />
 
 # ⚫⚪ PlayHallServer
 
@@ -59,6 +52,8 @@ PROJECT_Five_in_a_Row_SERVER/
 ├── PlayHallServer.pro         # qmake / Qt Creator 工程配置文件
 ├── .gitattributes             # 统一仓库文本文件换行符为 LF
 ├── LICENSE                    # MIT 开源许可证
+├── assets/
+│   └── board.svg              # README 五子棋棋盘矢量头图
 ├── doc/
 │   └── OPTIMIZATION.md        # 代码审查问题清单、修复原因与优化迭代记录
 ├── sql/

@@ -1,13 +1,6 @@
 <div align="center">
 
-```text
-    ┌─────────────────────────────┐
-    │  ·  ·  ·  ·  ·  ·  ·  ·  ·  │
-    │  ·  ·  ○  ●  ●  ●  ●  ●  ·  │
-    │  ·  ·  ·  ○  ○  ○  ●  ·  ·  │
-    │  ·  ·  ·  ·  ●  ○  ·  ·  ·  │
-    └─────────────────────────────┘
-```
+<img src="./assets/board.svg" alt="Five-in-a-Row Gomoku Board" width="360" />
 
 # ⚫⚪ PlayHallServer
 
@@ -59,6 +52,8 @@ PROJECT_Five_in_a_Row_SERVER/
 ├── PlayHallServer.pro         # qmake / Qt Creator project file
 ├── .gitattributes             # Enforces LF line endings for Linux builds
 ├── LICENSE                    # MIT License
+├── assets/
+│   └── board.svg              # Gomoku board SVG banner for README
 ├── doc/
 │   └── OPTIMIZATION.md        # Code audit checklist, fix rationale & changelog
 ├── sql/
