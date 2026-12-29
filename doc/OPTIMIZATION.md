@@ -190,4 +190,5 @@
 | 日期 | 阶段 | 涉及文件 | 变更摘要 | 验证状态 |
 | --- | --- | --- | --- | --- |
 | 2026-12-28 | 代码审查 | 全仓库 | 完成全量源码走查，按文件整理严重/高危/细节问题清单并建立本文档 | 已完成 |
-| 2026-12-28 | 全面修复（P0 + P1 + P2） | `include/*.h`、`src/*.cpp`、`src/makefile`、`sql/init.sql`、`.gitattributes` | 修复全部严重、高危及细节问题：SQL 查重与防注入、MySQL 重连与防泄漏、包长与断包校验、防 `SIGPIPE`、房间加锁与掉线清理、`shared_ptr` 防 UAF、线程池修复、环境变量配置、Makefile 与 LF 规范化、补全建表 SQL | 待 Linux 远程编译联调 |
+| 2026-12-28 | 全面修复（P0 + P1 + P2） | `include/*.h`、`src/*.cpp`、`src/makefile`、`sql/init.sql`、`.gitattributes` | 修复全部严重、高危及细节问题：SQL 查重与防注入、MySQL 重连与防泄漏、包长与断包校验、防 `SIGPIPE`、房间加锁与掉线清理、`shared_ptr` 防 UAF、线程池修复、环境变量配置、Makefile 与 LF 规范化、补全建表 SQL | 已在腾讯云新加坡 Ubuntu 编译上线并完成公网协议实测 |
+| 2026-12-29 | 远程部署与运维文档化 | `doc/DEPLOYMENT.md`、`README.md`、`README_CN.md` | 记录腾讯云新加坡 Lighthouse Ubuntu 完整部署过程、防火墙排错、MySQL 专用账号配置与 `update.sh` 运维方案 | 已验证通过 |

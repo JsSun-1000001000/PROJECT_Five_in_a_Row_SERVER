@@ -55,7 +55,8 @@ PROJECT_Five_in_a_Row_SERVER/
 ├── assets/
 │   └── board.svg              # README 五子棋棋盘矢量头图
 ├── doc/
-│   └── OPTIMIZATION.md        # 代码审查问题清单、修复原因与优化迭代记录
+│   ├── OPTIMIZATION.md        # 代码审查问题清单、修复原因与优化迭代记录
+│   └── DEPLOYMENT.md          # 云服务器部署过程、排错记录与日常运维指南
 ├── sql/
 │   └── init.sql               # MySQL 数据库与 t_user 初始化建表脚本
 ├── include/
@@ -256,4 +257,5 @@ DB_HOST=127.0.0.1 DB_USER=root DB_PWD=your_password DB_NAME=PlayHall ./server 80
 
 - [README.md](./README.md) — English Documentation
 - [doc/OPTIMIZATION.md](./doc/OPTIMIZATION.md) — 代码审查问题清单、修复原因与优化变更日志
+- [doc/DEPLOYMENT.md](./doc/DEPLOYMENT.md) — 云服务器部署过程、问题排查与日常运维记录
 - 本项目基于 [MIT License](./LICENSE) 开源 — Copyright © 2026 JsSun

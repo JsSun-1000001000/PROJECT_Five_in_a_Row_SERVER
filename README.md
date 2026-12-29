@@ -55,7 +55,8 @@ PROJECT_Five_in_a_Row_SERVER/
 ├── assets/
 │   └── board.svg              # Gomoku board SVG banner for README
 ├── doc/
-│   └── OPTIMIZATION.md        # Code audit checklist, fix rationale & changelog
+│   ├── OPTIMIZATION.md        # Code audit checklist, fix rationale & changelog
+│   └── DEPLOYMENT.md          # Cloud server deployment, troubleshooting & ops guide
 ├── sql/
 │   └── init.sql               # MySQL schema initialization (PlayHall.t_user)
 ├── include/
@@ -256,4 +257,5 @@ DB_HOST=127.0.0.1 DB_USER=root DB_PWD=your_password DB_NAME=PlayHall ./server 80
 
 - [README_CN.md](./README_CN.md) — 简体中文说明文档
 - [doc/OPTIMIZATION.md](./doc/OPTIMIZATION.md) — Code audit findings, fix rationale, and optimization changelog
+- [doc/DEPLOYMENT.md](./doc/DEPLOYMENT.md) — Cloud server deployment record, troubleshooting, and maintenance guide
 - Released under the [MIT License](./LICENSE) — Copyright © 2026 JsSun
